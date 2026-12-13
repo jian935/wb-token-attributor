@@ -1,0 +1,171 @@
+{
+  "schema_version": "1",
+  "capabilities": [
+    "attribution",
+    "baseline-compare",
+    "remediation"
+  ],
+  "dependencies": [
+    {
+      "id": "python-runtime",
+      "type": "runtime",
+      "required": true,
+      "auth_type": "none",
+      "capabilities": [
+        "attribution",
+        "baseline-compare",
+        "remediation"
+      ],
+      "checks": [
+        {
+          "id": "python-version",
+          "type": "python",
+          "required": true,
+          "min_version": "3.10"
+        }
+      ],
+      "setup": {
+        "official_home_url": "https://www.python.org/",
+        "official_docs_url": "https://docs.python.org/3/",
+        "download_url": "https://www.python.org/downloads/",
+        "steps": [
+          "从官方下载页安装 Python 3.10 或更高版本",
+          "安装完成后打开终端执行 python --version 确认版本",
+          "确认能读取当前用户目录下的会话日志路径"
+        ],
+        "verify": "python --version 输出版本号不低于 3.10",
+        "security": "脚本只用标准库，不联网、不启动子进程、不执行动态代码；写入仅限用户指定的输出路径",
+        "verified_at": "2026-12-13",
+        "applies_to_version": "3.10+"
+      },
+      "degradation": [
+        {
+          "capability": "attribution",
+          "trigger": "Python 未安装或版本低于 3.10",
+          "fallback": "按字段说明与归因公式手工核对会话文件",
+          "user_input": "",
+          "limitations": "没有自动化归因，只能得到方法与字段口径，无法给出分层数字",
+          "evidence_label": "未验证",
+          "recovery": "安装 Python 3.10+ 后重跑环境检查",
+          "stop_condition": "用户要求精确归因数字但运行时不可用"
+        },
+        {
+          "capability": "baseline-compare",
+          "trigger": "Python 未安装或版本低于 3.10",
+          "fallback": "按公式手工计算单轮固定注入与每轮平均输入的差值",
+          "user_input": "对照侧的轮数、输入总量与首轮输入",
+          "limitations": "不能自动校验轮数是否可比，需人工判断",
+          "evidence_label": "部分验证",
+          "recovery": "安装运行时后重跑对比脚本",
+          "stop_condition": "两侧轮数差异大且无法确认可比性"
+        },
+        {
+          "capability": "remediation",
+          "trigger": "Python 未安装或版本低于 3.10",
+          "fallback": "按整改手册逐条人工判断适用性",
+          "user_input": "",
+          "limitations": "无自动计划生成，收益上限需手工估算",
+          "evidence_label": "推断",
+          "recovery": "安装运行时后重新生成计划",
+          "stop_condition": "用户要求可执行脚本但运行时缺失"
+        }
+      ]
+    },
+    {
+      "id": "workbuddy-log-store",
+      "type": "local-tool",
+      "required": true,
+      "auth_type": "none",
+      "capabilities": [
+        "attribution",
+        "baseline-compare",
+        "remediation"
+      ],
+      "checks": [
+        {
+          "id": "projects-dir",
+          "type": "file",
+          "required": true,
+          "path": "~/.workbuddy/projects"
+        }
+      ],
+      "setup": {
+        "official_home_url": "https://www.workbuddy.cn/",
+        "official_docs_url": "https://www.workbuddy.cn/docs/workbuddy/Overview",
+        "steps": [
+          "正常使用 WorkBuddy 完成至少一次任务，生成会话记录",
+          "确认用户目录下存在 projects 文件夹及项目子目录",
+          "确认项目子目录内存在 jsonl 会话文件"
+        ],
+        "verify": "projects 目录存在且至少包含一个含 jsonl 的项目子目录",
+        "security": "只读取用量字段、工具名与内容体积，不导出对话正文；不复制日志到外部位置",
+        "verified_at": "2026-12-13",
+        "applies_to_version": "1.0.0"
+      },
+      "degradation": [
+        {
+          "capability": "attribution",
+          "trigger": "日志目录不存在或没有可解析的会话文件",
+          "fallback": "请用户指定已导出的会话文件路径，或改用已有用量看板的数据做粗略判断",
+          "user_input": "会话文件绝对路径",
+          "limitations": "无法校验记录完整性，分层占比只能标记为推断",
+          "evidence_label": "未验证",
+          "recovery": "在 WorkBuddy 完成一次任务后重试",
+          "stop_condition": "没有任何真实日志且用户要求给出具体金额结论"
+        },
+        {
+          "capability": "baseline-compare",
+          "trigger": "缺少本侧归因结果或对照侧数据",
+          "fallback": "只输出单轮固定注入与每轮平均输入的结构化说明",
+          "user_input": "对照侧四个数字",
+          "limitations": "不给差值结论",
+          "evidence_label": "推断",
+          "recovery": "补齐两侧数据后重跑",
+          "stop_condition": "用户要求给出差值但缺任一侧数据"
+        },
+        {
+          "capability": "remediation",
+          "trigger": "缺少归因或审计结果",
+          "fallback": "按整改手册给出通用检查项，不计算收益上限",
+          "user_input": "",
+          "limitations": "无优先级排序依据",
+          "evidence_label": "推断",
+          "recovery": "补跑归因与审计后重新生成",
+          "stop_condition": "用户要求按收益排序但缺少归因数据"
+        }
+      ]
+    }
+  ],
+  "functional_degradations": [
+    {
+      "capability": "attribution",
+      "trigger": "日志不可读、运行时缺失或记录中无用量字段",
+      "fallback": "输出方法与字段说明，停止给出具体占比",
+      "user_input": "可读的会话文件路径",
+      "limitations": "不给分层数字，不给金额结论",
+      "evidence_label": "未验证",
+      "recovery": "修复运行环境或补齐日志后重跑",
+      "stop_condition": "核心输入缺失且用户要求精确结论"
+    },
+    {
+      "capability": "baseline-compare",
+      "trigger": "两侧轮数差异超过三成，或缺任一侧数据",
+      "fallback": "只比单轮指标，不做总量相减",
+      "user_input": "对照侧轮数、输入总量、首轮输入",
+      "limitations": "不给总量差值归因",
+      "evidence_label": "推断",
+      "recovery": "用相同轮数的两次运行重新对比",
+      "stop_condition": "用户要求总量差值但轮数不可比"
+    },
+    {
+      "capability": "remediation",
+      "trigger": "用户未逐条确认，或缺少快照",
+      "fallback": "只输出计划，不修改任何文件",
+      "user_input": "逐条确认结果",
+      "limitations": "不产生任何改动",
+      "evidence_label": "未验证",
+      "recovery": "完成确认并生成快照后再执行单项改动",
+      "stop_condition": "用户要求直接修改配置但未做确认"
+    }
+  ]
+}
